@@ -95,7 +95,7 @@ func TestAnswerQuery(t *testing.T) {
 }
 
 func TestAnswerQueryFilterSetAndOmitted(t *testing.T) {
-	const wantFilter = `content_length_bytes < 50000 AND data_source = "docs.cloud.google.com"`
+	const wantFilter = `content_length_bytes < 50000 AND data_source = "docs.cloud.google.com" AND uri = "https://docs.cloud.google.com/bigquery/*"`
 	var sawFilter, sawOmitted bool
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -150,7 +150,7 @@ func TestAnswerQueryFilterSetAndOmitted(t *testing.T) {
 }
 
 func TestRunAnswerQuerySendsFlagVerbatim(t *testing.T) {
-	const wantFilter = `update_time >= "2025-01-22T00:00:00Z"`
+	const wantFilter = `update_time >= "2025-01-22T00:00:00Z" AND uri != "https://docs.cloud.google.com/bigquery/*"`
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		raw, err := io.ReadAll(r.Body)
 		if err != nil {

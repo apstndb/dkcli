@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -186,6 +187,48 @@ func TestFormatDocForFile(t *testing.T) {
 			t.Errorf("got %q, want %q", got, want)
 		}
 	})
+}
+
+func TestBatchDistinctTrailingSlashAndDuplicates(t *testing.T) {
+	t.Parallel()
+	const page = "documents/example.com/page"
+	names := []string{page + "/", page, page + "/"}
+	client := newTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if got := r.URL.Query()["names"]; !slices.Equal(got, names) {
+			t.Errorf("names = %q, want %q", got, names)
+		}
+		json.NewEncoder(w).Encode(batchGetResponse{Documents: []Document{
+			{Name: page + "/", Content: "with slash"},
+			{Name: page, Content: "without slash"},
+			{Name: page + "/", Content: "with slash"},
+		}})
+	}))
+	var args []string
+	for _, name := range names {
+		args = append(args, normalizeDocName(name))
+	}
+	docs, errs, err := client.fetchBatchDocuments(args)
+	if err != nil || len(errs) != 0 || len(docs) != len(names) {
+		t.Fatalf("docs = %v, errors = %v, fatal = %v", docs, errs, err)
+	}
+	for i, doc := range docs {
+		if doc.Name != names[i] {
+			t.Errorf("docs[%d].Name = %q, want %q", i, doc.Name, names[i])
+		}
+	}
+	dir := t.TempDir()
+	if err := writeBatchOutdir(docs, dir, "text", false); err != nil {
+		t.Fatal(err)
+	}
+	for _, doc := range docs[:2] {
+		path, err := docFilePath(dir, doc.Name, "text")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if data, err := os.ReadFile(path); err != nil || string(data) != doc.Content+"\n" {
+			t.Errorf("%s: got %q, error = %v", path, data, err)
+		}
+	}
 }
 
 func TestFetchBatchDocuments(t *testing.T) {

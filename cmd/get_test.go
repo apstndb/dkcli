@@ -8,9 +8,11 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
+	dkapi "github.com/apstndb/developerknowledge-go"
 	"github.com/spf13/cobra"
 	"golang.org/x/oauth2"
 	"golang.org/x/time/rate"
@@ -25,6 +27,13 @@ func TestNormalizeDocName(t *testing.T) {
 		{"example.com/page", "documents/example.com/page"},
 		{"https://example.com/page", "documents/example.com/page"},
 		{"http://example.com/page", "documents/example.com/page"},
+		{"documents/pay.google.com/about/pay-online/", "documents/pay.google.com/about/pay-online/"},
+		{"documents/example.com/a%2Fb%25/", "documents/example.com/a%2Fb%25/"},
+		{"documents/example.com/page/?x=1#part", "documents/example.com/page"},
+		{"example.com/page/", "documents/example.com/page"},
+		{"https://example.com/page/", "documents/example.com/page"},
+		{"documents/", ""},
+		{"documents/https://example.com/page/", ""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.input, func(t *testing.T) {
@@ -32,6 +41,37 @@ func TestNormalizeDocName(t *testing.T) {
 			got := normalizeDocName(tt.input)
 			if got != tt.want {
 				t.Errorf("normalizeDocName(%q) = %q, want %q", tt.input, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestFetchExactDocumentName(t *testing.T) {
+	t.Parallel()
+	const name = "documents/example.com/a%2Fb%25/"
+	for _, tc := range []struct {
+		label string
+		docs  []Document
+	}{
+		{"exact", []Document{{Name: name}}},
+		{"missing", nil},
+		{"different", []Document{{Name: strings.TrimSuffix(name, "/")}}},
+	} {
+		t.Run(tc.label, func(t *testing.T) {
+			client := newTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				q := r.URL.Query()
+				if r.URL.Path != "/v1/documents:batchGet" || !slices.Equal(q["names"], []string{name}) || q.Get("view") != "DOCUMENT_VIEW_BASIC" {
+					t.Errorf("unexpected request: %s", r.URL)
+				}
+				json.NewEncoder(w).Encode(batchGetResponse{Documents: tc.docs})
+			}))
+			doc, err := client.fetchDocument(normalizeDocName(name), dkapi.WithDocumentView(dkapi.DocumentViewBasic))
+			if tc.label == "exact" {
+				if err != nil || doc == nil || doc.Name != name {
+					t.Fatalf("document = %v, error = %v", doc, err)
+				}
+			} else if err == nil || doc != nil {
+				t.Fatalf("expected failure, got document = %v, error = %v", doc, err)
 			}
 		})
 	}

@@ -35,13 +35,14 @@ dkcli batch-get -f json doc1 doc2 doc3 | jq '.documents[] | {name, summary: .con
 
 ## Supported domains
 
-dkcli can search and retrieve documents from the following domains only.
-(Source: https://developers.google.com/knowledge/reference/corpus-reference)
+The [corpus reference](https://developers.google.com/knowledge/reference/corpus-reference)
+lists 23 domains. Not every page on a listed host is indexed. For Gemini API
+docs, search `aistudio.google.com`; do not rewrite old `ai.google.dev` paths.
 
 | Domain | Description |
 |--------|-------------|
 | adk.dev | Agent Development Kit |
-| ai.google.dev | Google AI (Gemini API, etc.) |
+| aistudio.google.com | Gemini API |
 | antigravity.google | Google Antigravity |
 | cloud.google.com | Google Cloud |
 | dart.dev | Dart |
@@ -59,6 +60,8 @@ dkcli can search and retrieve documents from the following domains only.
 | go.dev | Go |
 | knowledge.workspace.google.com | Google Workspace knowledge |
 | mapsplatform.google.com | Google Maps Platform |
+| pay.google.com | Google Pay |
+| source.android.com | Android Open Source Project |
 | web.dev | Web development best practices |
 | www.tensorflow.org | TensorFlow |
 
@@ -90,9 +93,19 @@ Use `--filter` when you need to stay within a specific data source or time range
 dkcli search --filter 'data_source = "docs.cloud.google.com"' "BigQuery"
 ```
 
+Both `search` and `answer-query` pass `--filter` verbatim. Quote `uri` wildcards
+(`=` or `!=`) so the shell does not expand `*`. Search queries and filters
+are each limited to 500 characters.
+
+```bash
+dkcli search --filter 'uri = "https://docs.cloud.google.com/bigquery/*"' --page-size 3 -f json 'partitioned tables'
+```
+
 ### Step 2: Get the full document(s)
 
-Once you know the document name(s) from search results, retrieve the full page(s).
+Several chunks can have the same parent. Use the exact `documents/...` name
+returned by search, including any trailing slash. Pasted URLs and shorthand
+paths are normalized and can lose a significant trailing slash.
 When search returns multiple relevant results, use `batch-get` to fetch them all.
 The live API limits each call to 20 documents; `batch-get` automatically chunks larger
 lists into multiple calls:
@@ -184,6 +197,18 @@ verification, **prefer the `search` + `get` workflow**. Use `answer-query` when
 you need a quick grounded overview, then fetch referenced documents before
 making or publishing a factual claim.
 
+Queries can contain up to 2,000 Unicode characters; filters are limited to 500.
+By [default](https://developers.google.com/knowledge/quota), answer generation
+allows 10 requests/minute and 50/day per project. It also shares the project's
+100 requests/minute search quota.
+
+If `answer-query` still returns HTTP 429 (`RESOURCE_EXHAUSTED`) after retries:
+
+1. If search quota may remain, run one `dkcli search` without auto-paging.
+   Keep the same `--filter` and shorten the question to 500 characters or fewer.
+2. If search also returns 429, stop. Do not loop or resubmit the answer query.
+3. Otherwise verify the sources with `get` or `batch-get` using exact names.
+
 ### Evidence-grade research
 
 When documentation is being used to settle a compatibility question, support a
@@ -240,7 +265,7 @@ dkcli batch-get -f txtar docs.cloud.google.com/doc1 docs.cloud.google.com/doc2  
 - **Be specific in searches.** "Cloud Storage create bucket Python" works better than "storage bucket".
 - **Search results are chunks, not full pages.** Always `get` the full document when you need complete information — chunks may be missing context.
 - **Document names follow URL patterns.** If you know the Google docs URL, you can construct the document name directly.
-- **Rate limits are handled automatically.** dkcli has built-in rate limiting and retry logic — no need to add delays between calls.
+- **Respect shared quotas.** dkcli retries HTTP 429 up to twice. It does not automatically switch to search.
 
 ## Error handling
 

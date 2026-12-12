@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 
 	dkapi "github.com/apstndb/developerknowledge-go"
@@ -155,5 +156,24 @@ func runGet(cmd *cobra.Command, args []string) error {
 // fetchDocument retrieves a single document through the shared client so the
 // rate limiter, retries, and document-view options apply.
 func (c *apiClient) fetchDocument(name string, opts ...dkapi.DocumentOption) (*Document, error) {
-	return c.newDKClient().GetDocument(c.requestContext(), name, opts...)
+	client := c.newDKClient()
+	ctx := c.requestContext()
+	if !strings.HasSuffix(name, "/") {
+		return client.GetDocument(ctx, name, opts...)
+	}
+
+	// A trailing slash can yield NOT_FOUND in the GET path even when the
+	// exact resource exists. Send it as a batch query parameter instead.
+	results, err := client.BatchGetDocumentsPartial(ctx, []string{name}, opts...)
+	if err != nil {
+		return nil, err
+	}
+	result := results[0]
+	if result.Err != nil {
+		return nil, result.Err
+	}
+	if result.Document == nil || result.Document.Name != name {
+		return nil, fmt.Errorf("batchGet did not return the requested document %q", name)
+	}
+	return result.Document, nil
 }

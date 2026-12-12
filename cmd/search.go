@@ -27,7 +27,15 @@ const maxSearchPageSize = 100
 var searchCmd = &cobra.Command{
 	Use:   "search <query>...",
 	Short: "Search developer documentation chunks",
-	Args:  cobra.MinimumNArgs(1),
+	Long: `Search developer documentation chunks.
+
+Limits: 500 characters per query, 500 characters per filter.
+Quote uri wildcards (= or !=) in --filter. The filter is sent verbatim.
+
+Several chunks can come from one document. Pass the exact documents/... name
+from parent to get or batch-get, including any trailing slash.`,
+	Example: `  dkcli search --filter 'uri = "https://docs.cloud.google.com/bigquery/*"' --page-size 3 -f json 'partitioned tables'`,
+	Args:    cobra.MinimumNArgs(1),
 	PreRunE: func(cmd *cobra.Command, args []string) error {
 		return validateSearchFlags(pageSize, maxPages)
 	},

@@ -90,16 +90,20 @@ func TestFetchSearchPage_WithPageSize(t *testing.T) {
 func TestFetchSearchPage_WithFilter(t *testing.T) {
 	t.Parallel()
 
-	client := newTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if got := r.URL.Query().Get("filter"); got != `data_source="docs.cloud.google.com"` {
-			t.Errorf("filter = %q, want %q", got, `data_source="docs.cloud.google.com"`)
+	for _, filter := range []string{
+		`data_source="docs.cloud.google.com"`,
+		`uri = "https://docs.cloud.google.com/bigquery/*"`,
+		`uri != "https://*.google.com/big*/*"`,
+	} {
+		client := newTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if got := r.URL.Query()["filter"]; len(got) != 1 || got[0] != filter {
+				t.Errorf("filter = %q, want one value %q", got, filter)
+			}
+			json.NewEncoder(w).Encode(&searchResponse{})
+		}))
+		if _, err := client.fetchSearchPage("test", 0, "", filter); err != nil {
+			t.Fatal(err)
 		}
-		json.NewEncoder(w).Encode(&searchResponse{})
-	}))
-
-	_, err := client.fetchSearchPage("test", 0, "", `data_source="docs.cloud.google.com"`)
-	if err != nil {
-		t.Fatal(err)
 	}
 }
 
