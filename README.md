@@ -47,6 +47,16 @@ dkcli search --filter 'data_source = "docs.cloud.google.com"' "BigQuery"
 dkcli search -a --max-pages 20 "Cloud Storage"
 ```
 
+Search returns chunks, so several hits can come from the same document.
+Both `search` and `answer-query` send `--filter` verbatim. Quote `uri`
+wildcards (`=` or `!=`) so the shell does not expand `*`:
+
+```bash
+dkcli search --filter 'uri = "https://docs.cloud.google.com/bigquery/*"' --page-size 3 -f json 'partitioned tables'
+```
+
+Search queries and filters are each limited to 500 characters.
+
 ### Get a document
 
 ```
@@ -54,6 +64,12 @@ dkcli get docs.cloud.google.com/storage/docs/creating-buckets
 # Full URL also works
 dkcli get https://docs.cloud.google.com/storage/docs/creating-buckets
 ```
+
+For search results, pass the exact `documents/...` name from `parent` to
+`get` or `batch-get`, including any trailing slash. For example,
+`dkcli get documents/pay.google.com/about/pay-online/` uses a single-name
+`batchGet` directly. Pasted URLs and shorthand paths still lose trailing
+slashes during normalization. A 404 does not trigger a fallback.
 
 If you already know the document URL, skip `search` and go straight to `get` or `batch-get`.
 Invalid URL-like document names are rejected locally before authentication or an API request.
@@ -97,7 +113,8 @@ dkcli create-api-key
 ### Answer a grounded query
 
 Uses the GA `v1:answerQuery` endpoint. It works with an API key, or with ADC if
-a quota project is available.
+a quota project is available. The query can contain up to 2,000 Unicode
+characters (not bytes). The filter has a separate 500-character limit.
 
 ```
 dkcli answer-query "How do I create a Cloud Storage bucket?"
@@ -167,4 +184,11 @@ For full-document verification, prefer the `search` + `get` workflow.
 
 ## Rate limiting
 
-The Developer Knowledge API has a 100 RPM quota. dkcli includes a built-in rate limiter (burst 5, then ~1.67 req/s) and automatic retry with exponential backoff on HTTP 429 responses.
+By [default](https://developers.google.com/knowledge/quota), `search` and
+`answer-query` share 100 requests per minute per project. Answer generation
+also has limits of 10 requests per minute and 50 per day per project.
+
+dkcli retries HTTP 429 up to twice. It does not switch commands automatically.
+If `answer-query` still fails and search quota may remain, try one `search`
+with the same filter and a query of at most 500 characters. If that also
+returns 429, stop. Otherwise verify the results with `get` or `batch-get`.

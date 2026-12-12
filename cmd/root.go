@@ -180,7 +180,14 @@ func (c *apiClient) doGet(url string) ([]byte, error) {
 }
 
 func normalizeDocName(name string) string {
-	return dkapi.NormalizeDocName(name)
+	normalized := dkapi.NormalizeDocName(name)
+	// A search result's resource name can end in a significant slash.
+	// Keep URL and shorthand normalization (including validation) unchanged.
+	name = strings.TrimSpace(name)
+	if normalized != "" && strings.HasPrefix(name, "documents/") && strings.TrimRight(name, "/") == normalized {
+		return name
+	}
+	return normalized
 }
 
 // outWriter returns the writer for command output.

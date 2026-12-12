@@ -11,17 +11,26 @@ import (
 var answerQueryFilter string
 
 var answerQueryCmd = &cobra.Command{
-	Use:   "answer-query <query>...",
-	Short: "Answer a query using grounded generation",
+	Use:     "answer-query <query>...",
+	Short:   "Answer a query using grounded generation",
+	Example: `  dkcli answer-query --filter 'uri = "https://docs.cloud.google.com/bigquery/*"' "How do I partition a table?"`,
 	Long: `Answer a query using the Developer Knowledge grounded generation API.
 
 This GA endpoint returns generated text with citations and references to source
 document chunks. Text output prints the answer followed by source references;
 structured output includes the full answer payload.
 
+Limits: 2,000 Unicode characters per query, 500 characters per filter.
+
 --filter sends an AIP-160 filter string verbatim. Filter field names use
 snake_case, such as data_source and content_length_bytes, which is independent
-of the camelCase JSON names on document objects.
+of the camelCase JSON names on document objects. Quote uri wildcards (= or !=)
+to prevent shell expansion.
+
+Default project quotas: 10 answers/minute and 50/day. Answers also count
+toward the shared 100 searches/minute. If a 429 persists after retries and
+search quota may remain, try one search with the same filter and a query of
+at most 500 characters. Verify the sources with get or batch-get.
 
 If an API key is configured, dkcli uses it. Otherwise it falls back to ADC.`,
 	Args: cobra.MinimumNArgs(1),
