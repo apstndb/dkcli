@@ -39,6 +39,7 @@ func init() {
 	getCmd.Flags().BoolVar(&frontmatter, "frontmatter", false, "prepend YAML frontmatter to content (--format=text only; incompatible with --size-only)")
 	getCmd.Flags().BoolVar(&sizeOnly, "size-only", false, "print document size only, suppress content (API calls still occur)")
 	getCmd.Flags().StringVar(&docView, "view", "", docViewFlagUsage)
+	getCmd.Flags().Bool("no-auth", false, noAuthUsage)
 	rootCmd.AddCommand(getCmd)
 }
 
@@ -109,7 +110,7 @@ func runGet(cmd *cobra.Command, args []string) error {
 		return errors.New("invalid document name")
 	}
 
-	client, err := newAPIClient(cmd.Context(), authPreferAPIKey)
+	client, err := newReadClient(cmd)
 	if err != nil {
 		return err
 	}

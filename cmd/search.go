@@ -48,6 +48,7 @@ func init() {
 	searchCmd.Flags().BoolVarP(&autoPaging, "auto-paging", "a", false, "automatically fetch subsequent pages")
 	searchCmd.Flags().IntVar(&maxPages, "max-pages", 5, "max pages to fetch with --auto-paging (0 for unlimited)")
 	searchCmd.Flags().StringVar(&searchFilter, "filter", "", "AIP-160 filter on document metadata")
+	searchCmd.Flags().Bool("no-auth", false, noAuthUsage)
 	rootCmd.AddCommand(searchCmd)
 }
 
@@ -141,7 +142,7 @@ func validateSearchFlags(size, pages int) error {
 }
 
 func runSearch(cmd *cobra.Command, args []string) error {
-	client, err := newAPIClient(cmd.Context(), authPreferAPIKey)
+	client, err := newReadClient(cmd)
 	if err != nil {
 		return err
 	}

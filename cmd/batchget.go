@@ -30,6 +30,7 @@ func init() {
 	batchGetCmd.Flags().BoolVar(&batchFrontmatter, "frontmatter", false, "prepend YAML frontmatter to content (text format only)")
 	batchGetCmd.Flags().BoolVar(&sizeOnly, "size-only", false, "print document sizes only, suppress content (API calls still occur)")
 	batchGetCmd.Flags().StringVar(&docView, "view", "", docViewFlagUsage)
+	batchGetCmd.Flags().Bool("no-auth", false, noAuthUsage)
 	rootCmd.AddCommand(batchGetCmd)
 }
 
@@ -286,7 +287,7 @@ func runBatchGet(cmd *cobra.Command, args []string) error {
 		}
 	}
 
-	client, err := newAPIClient(cmd.Context(), authPreferAPIKey)
+	client, err := newReadClient(cmd)
 	if err != nil {
 		return err
 	}

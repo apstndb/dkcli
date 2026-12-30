@@ -10,9 +10,13 @@ go install github.com/apstndb/dkcli@latest
 
 ## Authentication
 
-Developer Knowledge API commands use `DEVELOPERKNOWLEDGE_API_KEY` or
+By default, Developer Knowledge API commands use `DEVELOPERKNOWLEDGE_API_KEY` or
 `GOOGLE_API_KEY` when set, and otherwise fall back to Application Default
-Credentials (ADC). The `create-api-key` command always requires ADC.
+Credentials (ADC).
+
+For `search`, `get`, and `batch-get`, you can pass `--no-auth` to use [unauthenticated access](https://developers.google.com/knowledge/api#unauthenticated-access). `--no-auth` explicitly bypasses both API key and ADC authentication even when credentials are configured, and `dkcli` never falls back to unauthenticated requests automatically. Example: `dkcli get --no-auth https://developers.google.com/knowledge/release-notes`.
+
+Other commands keep their credential requirements: `answer-query` requires project credentials, and `create-api-key` remains ADC-only.
 
 Set up ADC:
 
@@ -141,6 +145,8 @@ For full-document verification, prefer the `search` + `get` workflow.
 
 ## Command-specific flags
 
+`search`, `get`, and `batch-get` also accept `--no-auth` to bypass API keys and ADC.
+
 ### `search`
 
 | Flag | Description |
@@ -184,11 +190,22 @@ For full-document verification, prefer the `search` + `get` workflow.
 
 ## Rate limiting
 
+### Project credentials
+
 By [default](https://developers.google.com/knowledge/quota), `search` and
 `answer-query` share 100 requests per minute per project. Answer generation
 also has limits of 10 requests per minute and 50 per day per project.
 
-dkcli retries HTTP 429 up to twice. It does not switch commands automatically.
+dkcli retries HTTP 429 up to twice unless the server asks it to wait longer than one minute. It does not switch commands automatically.
 If `answer-query` still fails and search quota may remain, try one `search`
 with the same filter and a query of at most 500 characters. If that also
 returns 429, stop. Otherwise verify the results with `get` or `batch-get`.
+
+### Unauthenticated access
+
+Unauthenticated calls share rolling per-IPv4 address or IPv6 `/64` prefix limits with MCP ([unauthenticated limits](https://developers.google.com/knowledge/quota#unauthenticated-limits)):
+
+- **Search**: `10` requests/min and `100`/day.
+- **Document retrieval (`get`, `batch-get`)**: `60` document tokens/min and `1,000`/day, consuming `1` token per requested document name (including duplicates), with a maximum of `20` names per batch. If remaining tokens are insufficient for the requested batch, the entire batch is rejected.
+
+Local per-process pacing accounts for retries within the current process but cannot observe shared remaining quota consumed by other processes or MCP clients. Respect `RetryInfo.retryDelay` on rate-limit responses and avoid retry loops. Existing project-authenticated quotas are unchanged.

@@ -36,7 +36,7 @@ dkcli batch-get -f json doc1 doc2 doc3 | jq '.documents[] | {name, summary: .con
 ## Supported domains
 
 The [corpus reference](https://developers.google.com/knowledge/reference/corpus-reference)
-lists 23 domains. Not every page on a listed host is indexed. For Gemini API
+lists 25 domains. Not every page on a listed host is indexed. For Gemini API
 docs, search `aistudio.google.com`; do not rewrite old `ai.google.dev` paths.
 
 | Domain | Description |
@@ -60,9 +60,11 @@ docs, search `aistudio.google.com`; do not rewrite old `ai.google.dev` paths.
 | go.dev | Go |
 | knowledge.workspace.google.com | Google Workspace knowledge |
 | mapsplatform.google.com | Google Maps Platform |
+| openxla.org | OpenXLA |
 | pay.google.com | Google Pay |
 | source.android.com | Android Open Source Project |
 | web.dev | Web development best practices |
+| webrtc.org | WebRTC |
 | www.tensorflow.org | TensorFlow |
 
 The corpus excludes language reference pages under `docs.cloud.google.com/*/docs/reference` for C++, .NET, Go, Java, Node.js, PHP, Python, Ruby, and Rust.
@@ -265,11 +267,19 @@ dkcli batch-get -f txtar docs.cloud.google.com/doc1 docs.cloud.google.com/doc2  
 - **Be specific in searches.** "Cloud Storage create bucket Python" works better than "storage bucket".
 - **Search results are chunks, not full pages.** Always `get` the full document when you need complete information — chunks may be missing context.
 - **Document names follow URL patterns.** If you know the Google docs URL, you can construct the document name directly.
-- **Respect shared quotas.** dkcli retries HTTP 429 up to twice. It does not automatically switch to search.
+- **Respect shared quotas.** dkcli retries HTTP 429 up to twice unless the server asks it to wait longer than one minute. It does not automatically switch to search.
+
+## Authentication and quotas
+
+- **Default vs. explicit `--no-auth`**: Default authentication remains API key first, then ADC. Pass `--no-auth` only when intentionally running `dkcli search`, `dkcli get`, or `dkcli batch-get` without credentials (for example, `dkcli get --no-auth https://developers.google.com/knowledge/release-notes`). `--no-auth` bypasses both API key and ADC even if configured, and `dkcli` never falls back to unauthenticated access automatically. Do not use `--no-auth` with `answer-query` (requires project credentials) or `create-api-key` (ADC-only).
+- **Unauthenticated quotas (shared with MCP)**: Limits are enforced on a rolling per-IPv4 address or IPv6 `/64` prefix basis across CLI and MCP traffic ([unauthenticated limits](https://developers.google.com/knowledge/quota#unauthenticated-limits), [unauthenticated access](https://developers.google.com/knowledge/api#unauthenticated-access)):
+  - `search`: `10` requests/min, `100`/day.
+  - `get` / `batch-get`: `60` document tokens/min, `1,000`/day (`1` token per requested name, including duplicates; max `20` names per batch; an entire batch is rejected when remaining tokens are insufficient).
+- **Handling rate limits**: Local per-process pacing includes retries but cannot see remaining shared quota across processes or MCP sessions. Respect `RetryInfo.retryDelay` and do not run retry loops when unauthenticated quota is exhausted; switch to project-authenticated credentials (whose quotas remain unchanged) when sustained volume or `answer-query` is needed.
 
 ## Error handling
 
-Developer Knowledge API commands use an API key when
+By default, Developer Knowledge API commands use an API key when
 `DEVELOPERKNOWLEDGE_API_KEY` or `GOOGLE_API_KEY` is set; otherwise dkcli falls
 back to Application Default Credentials (ADC). The `create-api-key` command
 always requires ADC.
@@ -314,6 +324,7 @@ Note: `get`, `batch-get`, and `answer-query` use GA `v1` endpoints.
 |---|---|
 | `-f json\|yaml\|jsonl\|txtar` | Output format (default: text) |
 | `-o <file>` | Write to file |
+| `--no-auth` | Bypass API keys and ADC (`search`, `get`, `batch-get` only) |
 | `--page-size N` | Results per page for search (max 100) |
 | `--max-pages N` | Max pages with `-a` (default 5) |
 | `--filter <expr>` | AIP-160 metadata filter for `search` and `answer-query`, sent verbatim |
