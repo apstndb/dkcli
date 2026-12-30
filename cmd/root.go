@@ -102,7 +102,7 @@ type apiClient struct {
 	apiKey  string
 	client  *http.Client
 	ctx     context.Context
-	limiter *rate.Limiter
+	limiter dkapi.Waiter
 	verbose bool
 }
 

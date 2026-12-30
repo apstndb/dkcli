@@ -260,6 +260,8 @@ func TestAPIClient_DoRequestHonorsCanceledContextWhileWaiting(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 
+	limiter := rate.NewLimiter(rate.Every(time.Hour), 1)
+	limiter.Allow()
 	called := false
 	client := &apiClient{
 		baseURL: "https://example.com",
@@ -270,9 +272,8 @@ func TestAPIClient_DoRequestHonorsCanceledContextWhileWaiting(t *testing.T) {
 			}),
 		},
 		ctx:     ctx,
-		limiter: rate.NewLimiter(rate.Every(time.Hour), 1),
+		limiter: limiter,
 	}
-	client.limiter.Allow()
 
 	_, err := client.doGet("https://example.com")
 	if err == nil {
